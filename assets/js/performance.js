@@ -9,6 +9,7 @@
 
     var Perf = {
         resources: [],
+        lastClientData: [],
         checked: 0,
         total: 0,
         running: false,
@@ -31,6 +32,12 @@
             var self = this;
             $('#darkshield-perf-start').on('click', function (e) { e.preventDefault(); self.startServer(); });
             $('#darkshield-perf-client').on('click', function (e) { e.preventDefault(); self.collectClient(); });
+            $(document).on('input', '#darkshield-perf-filter', function () { self.applyClientFilters(); });
+            $(document).on('change', '#darkshield-perf-only-external', function () { self.applyClientFilters(); });
+            $(document).on('click', '#darkshield-perf-export-csv', function (e) {
+                e.preventDefault();
+                self.exportClientCsv();
+            });
         },
 
         // ========================================
@@ -249,6 +256,7 @@
         // ========================================
 
         renderClientInto: function (data, $container) {
+            this.lastClientData = Array.isArray(data) ? data.slice() : [];
             var site = window.location.hostname;
             var totalSize = 0, slowCount = 0, cachedCount = 0, extCount = 0;
 
@@ -260,6 +268,12 @@
             }
 
             var h = '';
+
+            h += '<div class="darkshield-perf-toolbar" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">';
+            h += '<input type="search" id="darkshield-perf-filter" class="regular-text" placeholder="Filter by URL or type..." />';
+            h += '<label><input type="checkbox" id="darkshield-perf-only-external" /> External only</label>';
+            h += '<button type="button" id="darkshield-perf-export-csv" class="button">Export CSV</button>';
+            h += '</div>';
 
             // Summary cards
             h += '<div style="display:flex;gap:15px;flex-wrap:wrap;margin-bottom:20px;">';
@@ -285,7 +299,7 @@
 
             // Resource table
             h += '<h3>📋 Resource Details (sorted by duration)</h3>';
-            h += '<table class="widefat striped"><thead><tr>';
+            h += '<table class="widefat striped" id="darkshield-perf-client-table"><thead><tr>';
             h += '<th>#</th><th>URL</th><th>Type</th><th>DNS</th><th>Connect</th><th>TTFB</th><th>Download</th><th>Total</th><th>Size</th><th>Cached</th>';
             h += '</tr></thead><tbody>';
 
@@ -297,7 +311,7 @@
                 var ext = false;
                 try { ext = new URL(e.url).hostname !== site; } catch (ex) { }
 
-                h += '<tr' + bg + '>';
+                h += '<tr' + bg + ' data-url="' + DarkShield.escapeHtml((e.url || '').toLowerCase()) + '" data-type="' + DarkShield.escapeHtml((e.type || '').toLowerCase()) + '" data-external="' + (ext ? '1' : '0') + '">';
                 h += '<td>' + (i + 1) + '</td>';
                 h += '<td><code style="font-size:10px;word-break:break-all;">' + DarkShield.truncate(e.url, 70) + '</code>';
                 if (ext) h += ' <span style="color:#dba617;font-size:10px;">⬆ ext</span>';
@@ -372,6 +386,59 @@
             }
 
             $container.append(h);
+        },
+
+        applyClientFilters: function () {
+            var q = ($('#darkshield-perf-filter').val() || '').toLowerCase().trim();
+            var externalOnly = $('#darkshield-perf-only-external').is(':checked');
+            var shown = 0;
+            $('#darkshield-perf-client-table tbody tr').each(function () {
+                var $row = $(this);
+                if ($row.find('td').length < 3) return;
+                var haystack = ($row.data('url') + ' ' + $row.data('type')).toLowerCase();
+                var isExternal = String($row.data('external')) === '1';
+                var match = (!q || haystack.indexOf(q) !== -1) && (!externalOnly || isExternal);
+                $row.toggle(match);
+                if (match) shown++;
+            });
+            if ($('#darkshield-perf-filter-status').length === 0) {
+                $('#darkshield-perf-client-table').before('<p id="darkshield-perf-filter-status" style="margin:8px 0;color:#666;"></p>');
+            }
+            $('#darkshield-perf-filter-status').text('Showing ' + shown + ' matching resources.');
+        },
+
+        exportClientCsv: function () {
+            if (!this.lastClientData.length) {
+                DarkShield.showNotice('No data to export yet.', 'warning');
+                return;
+            }
+            var rows = [['URL', 'Type', 'Duration(ms)', 'DNS(ms)', 'Connect(ms)', 'TTFB(ms)', 'Download(ms)', 'Size(bytes)', 'Cached']];
+            for (var i = 0; i < this.lastClientData.length; i++) {
+                var e = this.lastClientData[i];
+                rows.push([
+                    e.url || '',
+                    e.type || '',
+                    e.duration || 0,
+                    e.dns || 0,
+                    e.connect || 0,
+                    e.ttfb || 0,
+                    e.download || 0,
+                    e.size || 0,
+                    e.cached ? 'yes' : 'no'
+                ]);
+            }
+            var csv = rows.map(function (row) {
+                return row.map(function (col) {
+                    return '"' + String(col).replace(/"/g, '""') + '"';
+                }).join(',');
+            }).join('\n');
+            var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            var link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'darkshield-performance-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
         },
 
         // ========================================
@@ -474,4 +541,3 @@
     });
 
 })(jQuery);
-

@@ -9,15 +9,18 @@ $latest_key   = get_transient( 'darkshield_front_perf_latest' );
 $has_frontend = ! empty( $latest_key ) && get_transient( $latest_key );
 ?>
 
-<div class="wrap">
-	<h1>🛡️ <?php esc_html_e( 'DarkShield — Performance Analyzer', 'darkshield' ); ?></h1>
+<div class="wrap darkshield-modern">
+	<div class="darkshield-page-head">
+		<h1>🛡️ <?php esc_html_e( 'DarkShield — Performance Analyzer', 'darkshield' ); ?></h1>
+		<p><?php esc_html_e( 'Analyze server-side and browser-side performance with actionable optimization insights.', 'darkshield' ); ?></p>
+	</div>
 
 	<?php require DARKSHIELD_PLUGIN_DIR . 'admin/views/partials/partial-nav-tabs.php'; ?>
 
-	<div style="margin-top:20px;">
+	<div class="darkshield-panel">
 
 		<!-- Sub Tabs -->
-		<div style="margin-bottom:20px;">
+		<div class="darkshield-subtabs">
 			<a href="<?php echo esc_url( admin_url( 'admin.php?page=darkshield-performance&tab=server' ) ); ?>"
 				class="button <?php echo 'server' === $tab ? 'button-primary' : ''; ?>">
 				📡 <?php esc_html_e( 'Server-Side', 'darkshield' ); ?>

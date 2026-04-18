@@ -39,6 +39,11 @@ class DarkShield_Block_Fonts {
 			if ( empty( $style->src ) || strpos( $style->src, '//' ) === false ) {
 				continue;
 			}
+			$rewritten = DarkShield_Utils::maybe_rewrite_asset_url( $style->src );
+			if ( $rewritten !== $style->src ) {
+				$style->src = $rewritten;
+				continue;
+			}
 			if ( DarkShield_Utils::is_internal_url( $style->src ) ) {
 				continue;
 			}
@@ -66,6 +71,10 @@ class DarkShield_Block_Fonts {
 		}
 		if ( strpos( $src, '//' ) === false || DarkShield_Utils::is_internal_url( $src ) ) {
 			return $src;
+		}
+		$rewritten = DarkShield_Utils::maybe_rewrite_asset_url( $src );
+		if ( $rewritten !== $src ) {
+			return $rewritten;
 		}
 		if ( DarkShield_Utils::is_whitelisted( DarkShield_Utils::extract_domain( $src ) ) ) {
 			return $src;

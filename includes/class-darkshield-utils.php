@@ -269,6 +269,70 @@ class DarkShield_Utils {
 	}
 
 	// ========================================
+	// Mirror Rules (CDN Rewrite)
+	// ========================================
+
+	public static function get_mirror_rules() {
+		static $rules = null;
+		if ( null !== $rules ) {
+			return $rules;
+		}
+
+		$rules = array();
+		$raw   = get_option( 'darkshield_mirror_rules', '' );
+		if ( empty( $raw ) ) {
+			return $rules;
+		}
+
+		foreach ( explode( "\n", $raw ) as $line ) {
+			$line = trim( strtolower( $line ) );
+			if ( empty( $line ) || strpos( $line, '=' ) === false ) {
+				continue;
+			}
+			list( $source, $target ) = array_map( 'trim', explode( '=', $line, 2 ) );
+			if ( ! empty( $source ) && ! empty( $target ) ) {
+				$rules[ $source ] = $target;
+			}
+		}
+
+		return $rules;
+	}
+
+	public static function maybe_rewrite_asset_url( $url ) {
+		if ( empty( $url ) || ! self::get_setting( 'rewrite_cdn_urls', 0 ) ) {
+			return $url;
+		}
+
+		$rules = self::get_mirror_rules();
+		if ( empty( $rules ) ) {
+			return $url;
+		}
+
+		$domain = self::extract_domain( $url );
+		if ( empty( $domain ) ) {
+			return $url;
+		}
+
+		foreach ( $rules as $source => $target ) {
+			if ( $domain === $source || substr( $domain, -( strlen( $source ) + 1 ) ) === '.' . $source ) {
+				$parts = wp_parse_url( $url );
+				if ( ! is_array( $parts ) ) {
+					return $url;
+				}
+
+				$scheme = isset( $parts['scheme'] ) ? $parts['scheme'] : 'https';
+				$path   = isset( $parts['path'] ) ? $parts['path'] : '';
+				$query  = isset( $parts['query'] ) ? '?' . $parts['query'] : '';
+				$frag   = isset( $parts['fragment'] ) ? '#' . $parts['fragment'] : '';
+
+				return $scheme . '://' . $target . $path . $query . $frag;
+			}
+		}
+
+		return $url;
+	}
+
+	// ========================================
 	// Protected Handles
 	// ========================================
 
