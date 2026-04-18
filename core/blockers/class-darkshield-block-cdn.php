@@ -52,6 +52,13 @@ class DarkShield_Block_CDN {
 			if ( empty( $dep->src ) || strpos( $dep->src, '//' ) === false ) {
 				continue;
 			}
+
+			$rewritten = DarkShield_Utils::maybe_rewrite_asset_url( $dep->src );
+			if ( $rewritten !== $dep->src ) {
+				$dep->src = $rewritten;
+				continue;
+			}
+
 			if ( DarkShield_Utils::is_internal_url( $dep->src ) ) {
 				continue;
 			}
@@ -81,6 +88,10 @@ class DarkShield_Block_CDN {
 		}
 		if ( strpos( $src, '//' ) === false || DarkShield_Utils::is_internal_url( $src ) ) {
 			return $src;
+		}
+		$rewritten = DarkShield_Utils::maybe_rewrite_asset_url( $src );
+		if ( $rewritten !== $src ) {
+			return $rewritten;
 		}
 		$domain = DarkShield_Utils::extract_domain( $src );
 		if ( DarkShield_Utils::is_whitelisted( $domain ) || DarkShield_Utils::is_allowed_service( $domain ) ) {

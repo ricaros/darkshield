@@ -13,6 +13,50 @@
     margin-bottom: 0;
 }
 
+.darkshield-modern .darkshield-page-head {
+    background: linear-gradient(135deg, #0f172a, #1d4ed8);
+    color: #fff;
+    border-radius: 10px;
+    padding: 18px 22px;
+    margin: 12px 0 16px;
+    box-shadow: 0 6px 20px rgba(2, 6, 23, 0.16);
+}
+
+.darkshield-modern .darkshield-page-head h1 {
+    color: #fff;
+    margin: 0 0 4px;
+}
+
+.darkshield-modern .darkshield-page-head p {
+    margin: 0;
+    opacity: 0.92;
+}
+
+.darkshield-modern .darkshield-panel {
+    background: #fff;
+    border: 1px solid #d9dee5;
+    border-radius: 10px;
+    padding: 18px;
+}
+
+.darkshield-subtabs {
+    margin-bottom: 20px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.darkshield-modern .form-table th {
+    color: #1f2937;
+    font-weight: 600;
+}
+
+.darkshield-modern textarea.code,
+.darkshield-modern .regular-text,
+.darkshield-modern .large-text {
+    border-radius: 8px;
+}
+
 /* ========================================
    Cards
    ======================================== */

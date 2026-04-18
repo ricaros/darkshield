@@ -25,6 +25,16 @@ class DarkShield_Settings {
 			)
 		);
 
+		register_setting(
+			'darkshield_options',
+			'darkshield_mirror_rules',
+			array(
+				'type'              => 'string',
+				'sanitize_callback' => array( $this, 'sanitize_mirror_rules' ),
+				'default'           => '',
+			)
+		);
+
 		// Mode
 		add_settings_section(
 			'ds_mode',
@@ -58,6 +68,7 @@ class DarkShield_Settings {
 			'block_heartbeat' => array( __( 'Limit Heartbeat API', 'darkshield' ), __( 'Reduce to 120s, disable in Offline', 'darkshield' ) ),
 			'block_email'     => array( __( 'Block Emails (Offline)', 'darkshield' ), __( 'Intercept and log instead of sending', 'darkshield' ) ),
 			'allow_messenger' => array( __( 'Allow Messenger APIs', 'darkshield' ), __( 'Telegram, Slack, Discord, Push', 'darkshield' ) ),
+			'rewrite_cdn_urls' => array( __( 'Rewrite to Iranian CDN Mirrors', 'darkshield' ), __( 'Try replacing blocked CDN/font URLs with your custom mirror domains', 'darkshield' ) ),
 		);
 
 		foreach ( $blockers as $key => $info ) {
@@ -85,6 +96,7 @@ class DarkShield_Settings {
 		);
 
 		add_settings_field( 'ds_services_field', __( 'Service Domains', 'darkshield' ), array( $this, 'render_services' ), 'darkshield-settings', 'ds_services' );
+		add_settings_field( 'ds_mirror_rules_field', __( 'Mirror Rules', 'darkshield' ), array( $this, 'render_mirror_rules' ), 'darkshield-settings', 'ds_services' );
 
 		// Logging
 		add_settings_section(
@@ -344,8 +356,62 @@ class DarkShield_Settings {
 					}, 2000);
 				}
 			});
+
+			$('.darkshield-mirror-preset').on('click', function(){
+				var $btn = $(this);
+				var $t = $('textarea[name="darkshield_mirror_rules"]');
+				var cur = $t.val().trim();
+				var existing = cur ? cur.split("\n").map(function(d){ return d.trim().toLowerCase(); }) : [];
+				var rules = [];
+
+				$btn.data('rules').split("\n").forEach(function(rule){
+					rule = rule.trim().toLowerCase();
+					if (rule && existing.indexOf(rule) === -1) {
+						rules.push(rule);
+					}
+				});
+
+				if (rules.length > 0) {
+					$t.val(cur ? cur + "\n" + rules.join("\n") : rules.join("\n"));
+					$btn.prop('disabled', true);
+					setTimeout(function(){ $btn.prop('disabled', false); }, 1200);
+				}
+			});
 		})(jQuery);
 		</script>
+		<?php
+	}
+
+	public function render_mirror_rules() {
+		$rules = get_option( 'darkshield_mirror_rules', '' );
+		?>
+		<textarea name="darkshield_mirror_rules" rows="7" class="large-text code"
+					placeholder="fonts.googleapis.com=v1.fontapi.ir&#10;fonts.gstatic.com=v1.fontapi.ir&#10;cdnjs.cloudflare.com=cdn.arvancloud.ir"
+		><?php echo esc_textarea( $rules ); ?></textarea>
+		<p class="description">
+			<?php esc_html_e( 'Optional. One rule per line in source=mirror format. If a blocked asset domain matches source, DarkShield rewrites it to mirror.', 'darkshield' ); ?>
+		</p>
+
+		<div style="margin-top:10px;">
+			<p><strong><?php esc_html_e( 'Mirror Presets:', 'darkshield' ); ?></strong></p>
+			<div style="display:flex;gap:8px;flex-wrap:wrap;">
+				<?php
+				$presets = array(
+					__( 'Iranian Font APIs', 'darkshield' ) => "fonts.googleapis.com=v1.fontapi.ir\nfonts.gstatic.com=v1.fontapi.ir",
+					__( 'ArvanCloud CDN', 'darkshield' )    => "cdnjs.cloudflare.com=cdn.arvancloud.ir\ncdn.jsdelivr.net=cdn.arvancloud.ir",
+					__( 'Parspack CDN', 'darkshield' )      => "cdnjs.cloudflare.com=cdn.parspack.com\ncdn.jsdelivr.net=cdn.parspack.com",
+				);
+				foreach ( $presets as $label => $domains ) {
+					printf(
+						'<button type="button" class="button button-small darkshield-mirror-preset" data-rules="%s" title="%s">+ %s</button>',
+						esc_attr( $domains ),
+						esc_attr( str_replace( "\n", ', ', $domains ) ),
+						esc_html( $label )
+					);
+				}
+				?>
+			</div>
+		</div>
 		<?php
 	}
 
@@ -391,6 +457,7 @@ class DarkShield_Settings {
 			'block_email',
 			'log_enabled',
 			'allow_messenger',
+			'rewrite_cdn_urls',
 		);
 		foreach ( $checks as $k ) {
 			$s[ $k ] = isset( $input[ $k ] ) ? 1 : 0;
@@ -419,6 +486,34 @@ class DarkShield_Settings {
 			$d = sanitize_text_field( $d );
 			if ( ! empty( $d ) && strpos( $d, '.' ) !== false ) {
 				$clean[] = $d;
+			}
+		}
+
+		$clean = array_unique( $clean );
+		sort( $clean );
+		return implode( "\n", $clean );
+	}
+
+	public function sanitize_mirror_rules( $input ) {
+		if ( empty( $input ) ) {
+			return '';
+		}
+
+		$clean = array();
+		foreach ( explode( "\n", $input ) as $line ) {
+			$line = trim( $line );
+			if ( empty( $line ) || strpos( $line, '=' ) === false ) {
+				continue;
+			}
+
+			list( $source, $target ) = array_map( 'trim', explode( '=', $line, 2 ) );
+			$source = strtolower( sanitize_text_field( preg_replace( '#^https?://#', '', $source ) ) );
+			$target = strtolower( sanitize_text_field( preg_replace( '#^https?://#', '', $target ) ) );
+			$source = preg_replace( '#/.*$#', '', $source );
+			$target = preg_replace( '#/.*$#', '', $target );
+
+			if ( ! empty( $source ) && ! empty( $target ) && strpos( $source, '.' ) !== false && strpos( $target, '.' ) !== false ) {
+				$clean[] = $source . '=' . $target;
 			}
 		}
 
